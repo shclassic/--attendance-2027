@@ -1,0 +1,1335 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 모바일 뷰포트 & 노치/제스처 바 대응 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- PWA / 홈 화면 추가 설정 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="이룸출석부" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>2027 이룸교회 중·고등부 출석부</title>
+
+  <!-- Pretendard 웹폰트 -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Pretendard Variable"', 'Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: none;
+      background-color: #f1f5f9;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    .pb-nav-safe { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem); }
+    .bottom-bar-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+    .press-scale:active { transform: scale(0.95); }
+
+    .att-btn {
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      min-height: 40px;
+    }
+    @media (max-width: 359px) {
+      .att-btn {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px;
+      }
+    }
+
+    .sticky-col-shadow {
+      box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+    }
+
+    @keyframes pin-shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-pin-shake {
+      animation: pin-shake 0.35s ease-in-out;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased select-none">
+
+  <!-- ==================== 1. 비밀번호 잠금 화면 (비밀번호: 2027) ==================== -->
+  <div id="lockScreen" class="fixed inset-0 z-[9999] flex items-center justify-center bg-gradient-to-br from-blue-700 via-blue-600 to-indigo-700 px-4 pt-safe bottom-bar-safe transition-opacity duration-200">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 flex flex-col items-center space-y-5">
+      <div class="flex flex-col items-center text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/30">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+        <h1 class="text-lg font-extrabold text-slate-900 tracking-tight">2027 이룸교회 중·고등부</h1>
+        <p class="text-xs font-medium text-slate-500">선생님 전용 비밀번호 4자리를 입력하세요</p>
+      </div>
+
+      <!-- 4자리 PIN 점 표시 -->
+      <div class="flex flex-col items-center space-y-2 w-full">
+        <div id="pinDots" class="flex items-center justify-center gap-4 py-1">
+          <span class="pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all duration-150"></span>
+          <span class="pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all duration-150"></span>
+          <span class="pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all duration-150"></span>
+          <span class="pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all duration-150"></span>
+        </div>
+        <p id="pinError" class="h-4 text-xs font-bold text-rose-600 opacity-0 transition-opacity duration-150">비밀번호가 올바르지 않습니다.</p>
+      </div>
+
+      <!-- 3x4 모바일 숫자 키패드 -->
+      <div class="grid grid-cols-3 gap-2.5 w-full max-w-[264px]">
+        <button type="button" data-pin="1" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">1</button>
+        <button type="button" data-pin="2" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">2</button>
+        <button type="button" data-pin="3" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">3</button>
+        <button type="button" data-pin="4" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">4</button>
+        <button type="button" data-pin="5" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">5</button>
+        <button type="button" data-pin="6" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">6</button>
+        <button type="button" data-pin="7" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">7</button>
+        <button type="button" data-pin="8" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">8</button>
+        <button type="button" data-pin="9" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">9</button>
+        <button type="button" data-pin="C" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-50 hover:bg-slate-100 text-sm font-bold text-slate-500 flex items-center justify-center border border-slate-200 transition">C</button>
+        <button type="button" data-pin="0" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-100 hover:bg-slate-200 text-xl font-bold text-slate-800 flex items-center justify-center transition">0</button>
+        <button type="button" data-pin="BS" aria-label="지우기" class="press-scale cursor-pointer h-14 rounded-2xl bg-slate-50 hover:bg-slate-100 text-lg font-bold text-slate-600 flex items-center justify-center border border-slate-200 transition">⌫</button>
+      </div>
+
+      <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer pt-1">
+        <input id="rememberUnlock" type="checkbox" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+        <span>이 기기에서 잠금 해제 유지</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 메인 앱 컨테이너 ==================== -->
+  <div id="appRoot" class="hidden max-w-md mx-auto min-h-screen bg-slate-50 shadow-xl relative flex flex-col">
+
+    <!-- 상단 고정 파란색 헤더 -->
+    <header class="sticky top-0 z-30 bg-white shadow-sm pt-safe">
+      <div class="bg-blue-600 text-white px-4 pt-3 pb-3">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                <path d="M2 17l10 5 10-5"></path>
+                <path d="M2 12l10 5 10-5"></path>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-[15px] font-extrabold tracking-tight leading-tight truncate">2027 이룸교회 중·고등부</h1>
+              <div class="inline-flex items-center gap-1.5 mt-0.5 px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold">
+                <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
+                <span id="syncLabel">기기 저장 중</span>
+              </div>
+            </div>
+          </div>
+          <button id="btnOpenLeaders" type="button" class="press-scale shrink-0 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold flex items-center gap-1 transition">
+            <span>연락처</span>
+          </button>
+        </div>
+
+        <!-- 2027 월 선택 & 주일 자동 계산 드롭다운 -->
+        <div class="grid grid-cols-2 gap-2">
+          <select id="monthSelect" class="w-full bg-white/15 hover:bg-white/20 text-white text-xs font-bold rounded-xl px-3 py-2.5 border border-white/25 focus:outline-none">
+          </select>
+          <select id="sundaySelect" class="w-full bg-white/15 hover:bg-white/20 text-white text-xs font-bold rounded-xl px-3 py-2.5 border border-white/25 focus:outline-none">
+          </select>
+        </div>
+      </div>
+
+      <!-- 부서 필터 탭 + 반 칩 (출석 체크 탭에서 노출) -->
+      <div id="filterHeader" class="px-3 pt-2.5 pb-2.5 space-y-2 border-b border-slate-100 bg-white">
+        <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+          <button type="button" data-dept="ALL" class="dept-tab py-1.5 rounded-lg text-xs font-bold transition bg-white text-blue-600 shadow-sm">
+            전체 <span id="cntDeptAll">129</span>
+          </button>
+          <button type="button" data-dept="MIDDLE" class="dept-tab py-1.5 rounded-lg text-xs font-bold transition text-slate-500">
+            중학부 <span id="cntDeptMiddle">75</span>
+          </button>
+          <button type="button" data-dept="HIGH" class="dept-tab py-1.5 rounded-lg text-xs font-bold transition text-slate-500">
+            고등부 <span id="cntDeptHigh">54</span>
+          </button>
+        </div>
+        <div id="classChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+    </header>
+
+    <!-- 메인 콘텐츠 -->
+    <main class="flex-1 pb-nav-safe">
+
+      <!-- [탭 1] 출석 체크 -->
+      <section id="tab-attendance" class="px-3 pt-3 space-y-3">
+        <!-- 요약 카드 -->
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span id="summaryDate" class="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold shrink-0">1/3 (주일)</span>
+              <span id="summaryScope" class="text-xs font-semibold text-slate-600 truncate">전체 129명</span>
+            </div>
+            <span id="summaryRate" class="text-xs font-extrabold text-blue-600 shrink-0">출석률 0%</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 text-center">
+            <div class="bg-emerald-50 rounded-xl py-1.5 border border-emerald-100">
+              <div class="text-[10px] font-semibold text-emerald-700">출석</div>
+              <div id="statP" class="text-base font-extrabold text-emerald-700 leading-tight">0</div>
+            </div>
+            <div class="bg-rose-50 rounded-xl py-1.5 border border-rose-100">
+              <div class="text-[10px] font-semibold text-rose-700">결석</div>
+              <div id="statA" class="text-base font-extrabold text-rose-700 leading-tight">0</div>
+            </div>
+            <div class="bg-amber-50 rounded-xl py-1.5 border border-amber-100">
+              <div class="text-[10px] font-semibold text-amber-700">지각</div>
+              <div id="statL" class="text-base font-extrabold text-amber-700 leading-tight">0</div>
+            </div>
+            <div class="bg-slate-100 rounded-xl py-1.5 border border-slate-200/70">
+              <div class="text-[10px] font-semibold text-slate-600">미체크</div>
+              <div id="statN" class="text-base font-extrabold text-slate-700 leading-tight">0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 선택 반 담임 교사 빠른 연락 배너 -->
+        <div id="teacherBanner" class="hidden bg-blue-50 border border-blue-100 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div id="teacherBannerTitle" class="text-[11px] font-bold text-blue-800"></div>
+            <div id="teacherBannerNames" class="text-xs text-blue-700 font-medium truncate"></div>
+          </div>
+          <div id="teacherBannerCalls" class="flex gap-1.5 shrink-0"></div>
+        </div>
+
+        <!-- 초성 검색 -->
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="searchInput" type="search" inputmode="search" placeholder="이름 또는 초성 검색 (예: ㄱㅁㅅ)" class="w-full pl-9 pr-9 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 shadow-sm" />
+          <button id="btnClearSearch" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 text-sm font-bold">✕</button>
+        </div>
+
+        <!-- 미체크만 보기 & 전체 출석 -->
+        <div class="flex items-center justify-between gap-2">
+          <button id="btnToggleUnmarked" type="button" class="press-scale flex-1 py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-white text-slate-600 border-slate-200 shadow-sm">
+            <span>미체크만 보기</span>
+          </button>
+          <button id="btnMarkAllPresent" type="button" class="press-scale flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+            <span>✓ 전체 출석</span>
+          </button>
+        </div>
+
+        <!-- 학생 카드 리스트 -->
+        <div id="studentList" class="space-y-2"></div>
+      </section>
+
+      <!-- [탭 2] 월별 현황표 -->
+      <section id="tab-monthly" class="hidden px-3 pt-3 space-y-3">
+        <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/70 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <h2 id="monthlyHeading" class="text-sm font-bold text-slate-800 truncate">2027년 1월 출석 현황표</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">O: 출석 · X: 결석 · △: 지각 · ·: 미체크</p>
+          </div>
+          <select id="monthlyClassSelect" class="text-xs font-bold bg-slate-100 border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none shrink-0"></select>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-center border-collapse">
+              <thead id="monthlyThead" class="bg-slate-50 text-slate-600 border-b border-slate-200"></thead>
+              <tbody id="monthlyTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- [탭 3] 통계 · 연락처 -->
+      <section id="tab-stats" class="hidden px-3 pt-3 space-y-3">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">부서별 출석률</h2>
+              <p id="statsDateLabel" class="text-[11px] text-slate-500"></p>
+            </div>
+            <span id="statsOverallBadge" class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-extrabold"></span>
+          </div>
+          <div id="deptProgressList" class="space-y-2.5"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-3">
+          <h2 class="text-sm font-bold text-slate-800">반별 출석 현황</h2>
+          <div id="classProgressList" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-2.5">
+          <h2 class="text-sm font-bold text-slate-800">담당 교역자 · 부장</h2>
+          <div class="p-3 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-between">
+            <div>
+              <div class="text-[10px] font-bold text-blue-600">담당 전도사</div>
+              <div class="text-sm font-bold text-slate-800">이하나</div>
+              <div class="text-xs text-slate-500">010-9367-2311</div>
+            </div>
+            <a href="tel:010-9367-2311" class="press-scale px-3.5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm">전화</a>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <div>
+              <div class="text-[10px] font-bold text-slate-500">담당 부장</div>
+              <div class="text-sm font-bold text-slate-800">신한섭 집사</div>
+              <div class="text-xs text-slate-500">010-4457-4948</div>
+            </div>
+            <a href="tel:010-4457-4948" class="press-scale px-3.5 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold shadow-sm">전화</a>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-2">
+          <h2 class="text-sm font-bold text-slate-800">반별 담임 교사 연락처</h2>
+          <div id="teacherDirectory" class="divide-y divide-slate-100"></div>
+        </div>
+      </section>
+
+      <!-- [탭 4] 설정 / 관리 -->
+      <section id="tab-settings" class="hidden px-3 pt-3 space-y-3">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">학생 명단 관리</h2>
+              <p class="text-[11px] text-slate-500 mt-0.5">총 <span id="settingsTotalCount">129</span>명 등록됨</p>
+            </div>
+            <button id="btnAddStudent" type="button" class="press-scale px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm">+ 학생 추가</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-3 rounded-xl bg-blue-50 border border-blue-100">
+              <div class="text-[11px] font-semibold text-blue-600">중학부</div>
+              <div id="settingsMidCount" class="text-lg font-extrabold text-blue-900">75명</div>
+            </div>
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100">
+              <div class="text-[11px] font-semibold text-indigo-600">고등부</div>
+              <div id="settingsHighCount" class="text-lg font-extrabold text-indigo-900">54명</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+            ※ 학생 수정·삭제는 <strong>[출석 체크]</strong> 탭에서 각 학생 카드 우측 <strong>⋮</strong> 버튼을 눌러 편집할 수 있습니다.
+          </p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/70 space-y-2.5">
+          <h2 class="text-sm font-bold text-slate-800">데이터 백업 및 초기화</h2>
+          <button id="btnExportCsv" type="button" class="press-scale w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm">
+            <span id="btnExportLabel">2027년 1월 출석부 CSV 다운로드</span>
+          </button>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btnResetDay" type="button" class="press-scale py-3 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold">현재 주일 초기화</button>
+            <button id="btnResetMonth" type="button" class="press-scale py-3 px-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 text-xs font-bold">현재 월 초기화</button>
+          </div>
+        </div>
+
+        <button id="btnLockApp" type="button" class="press-scale w-full py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm transition">
+          앱 잠금 (로그아웃)
+        </button>
+      </section>
+    </main>
+
+    <!-- 하단 고정 내비게이션 바 (4개 탭) -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200 bottom-bar-safe">
+      <div class="grid grid-cols-4 h-16">
+        <button type="button" data-tab="attendance" class="nav-btn flex flex-col items-center justify-center gap-1 text-blue-600 font-bold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="m9 12 2 2 4-4"></path></svg>
+          <span class="text-[11px]">출석 체크</span>
+        </button>
+        <button type="button" data-tab="monthly" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+          <span class="text-[11px]">월별 현황표</span>
+        </button>
+        <button type="button" data-tab="stats" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          <span class="text-[11px]">통계·연락처</span>
+        </button>
+        <button type="button" data-tab="settings" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-medium transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span class="text-[11px]">설정/관리</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 모달: 학생 추가 / 수정 / 삭제 -->
+  <div id="modalStudent" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[1px]">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden bottom-bar-safe">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modalStudentTitle" class="text-base font-bold text-slate-800">새 학생 추가</h3>
+        <button type="button" data-close="modalStudent" class="p-2 rounded-full hover:bg-slate-100 text-slate-500 font-bold">✕</button>
+      </div>
+      <form id="formStudent" class="p-5 space-y-4">
+        <input type="hidden" id="editId" />
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">이름</label>
+          <input id="editName" type="text" required placeholder="학생 이름 입력" class="w-full px-3.5 py-3 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">반</label>
+            <select id="editClass" class="w-full px-3 py-3 border border-slate-200 rounded-xl text-sm font-medium bg-white focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1.5">성별</label>
+            <select id="editGender" class="w-full px-3 py-3 border border-slate-200 rounded-xl text-sm font-medium bg-white focus:outline-none">
+              <option value="남">남</option>
+              <option value="여">여</option>
+            </select>
+          </div>
+        </div>
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button type="button" id="btnDeleteStudent" class="hidden px-4 py-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">삭제</button>
+          <div class="flex gap-2 ml-auto">
+            <button type="button" data-close="modalStudent" class="px-5 py-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">취소</button>
+            <button type="submit" class="px-6 py-3 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm">저장</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 임원 연락처 빠른 보기 -->
+  <div id="modalLeaders" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden">
+      <div class="bg-blue-600 px-5 py-4 text-white flex items-center justify-between">
+        <h3 class="font-bold text-base">담당 교역자 · 부장</h3>
+        <button type="button" data-close="modalLeaders" class="p-1.5 rounded-full bg-white/15 text-sm font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-2.5">
+        <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-bold text-blue-600">담당 전도사</div>
+            <div class="text-base font-bold text-slate-800">이하나</div>
+            <div class="text-xs text-slate-500">010-9367-2311</div>
+          </div>
+          <a href="tel:010-9367-2311" class="px-3.5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm">전화</a>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] font-bold text-slate-500">담당 부장</div>
+            <div class="text-base font-bold text-slate-800">신한섭 집사</div>
+            <div class="text-xs text-slate-500">010-4457-4948</div>
+          </div>
+          <a href="tel:010-4457-4948" class="px-3.5 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold shadow-sm">전화</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 확인 다이얼로그 (confirm 대체) -->
+  <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]">
+    <div class="bg-white w-full max-w-xs rounded-3xl shadow-2xl p-5 space-y-4 text-center">
+      <div>
+        <h3 id="confirmTitle" class="text-base font-bold text-slate-800">확인</h3>
+        <p id="confirmDesc" class="text-xs text-slate-500 mt-1.5 leading-relaxed"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="btnConfirmCancel" class="py-3 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">취소</button>
+        <button type="button" id="btnConfirmOk" class="py-3 rounded-xl bg-rose-600 text-white text-xs font-bold shadow-sm">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[100] pointer-events-none opacity-0 transition-opacity duration-200 bg-slate-900/90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  <!-- ==================== 통합 동기 스크립트 (무조건 즉시 렌더링 보장) ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+       * [선택 사항] Firebase 실시간 동기화 설정
+       * 여러 선생님이 실시간 공유하려면 아래 firebaseConfig 값을 입력하고
+       * Firebase SDK 스크립트를 추가하세요. 미설정 시 기기 저장(localStorage)으로 완벽 동작합니다.
+       * ===================================================================== */
+      const firebaseConfig = {
+        // apiKey: "YOUR_API_KEY",
+        // authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+        // projectId: "YOUR_PROJECT_ID",
+      };
+
+      const APP_PASSWORD = '2027';
+      const LS_UNLOCK = 'eroom_2027_unlocked_v2';
+      const LS_STUDENTS = 'eroom_2027_students_v2';
+      const LS_ATTENDANCE = 'eroom_2027_attendance_v2';
+
+      // 반 및 담임 교사 정보
+      const CLASSES = [
+        { id: '중1-1', dept: 'MIDDLE', label: '중1-1반', teachers: [{ name: '신한섭', phone: '010-4457-4948' }] },
+        { id: '중1-2', dept: 'MIDDLE', label: '중1-2반', teachers: [{ name: '최은경B', phone: '010-5003-8156' }] },
+        { id: '중2-1', dept: 'MIDDLE', label: '중2-1반', teachers: [{ name: '김신애', phone: '010-7687-0699' }] },
+        { id: '중3-1', dept: 'MIDDLE', label: '중3-1반', teachers: [{ name: '김영신', phone: '010-8873-4324' }] },
+        { id: '중3-2', dept: 'MIDDLE', label: '중3-2반', teachers: [{ name: '하예지', phone: '010-3396-4302' }] },
+        { id: '고1-1', dept: 'HIGH',   label: '고1-1반', teachers: [{ name: '심응현', phone: '010-4709-3820' }, { name: '이선철', phone: '010-3375-4139' }] },
+        { id: '고1-2', dept: 'HIGH',   label: '고1-2반', teachers: [{ name: '박정호', phone: '010-5880-5734' }] },
+        { id: '고2-1', dept: 'HIGH',   label: '고2-1반', teachers: [{ name: '김민우', phone: '010-9065-0316' }] },
+        { id: '고3-1', dept: 'HIGH',   label: '고3-1반', teachers: [{ name: '김동현', phone: '010-5809-2968' }] },
+      ];
+
+      // 2027.01.03 PDF 기준 정확히 129명 (중학부 75명, 고등부 54명)
+      function buildInitialStudents() {
+        const groups = [
+          // 중1-1 (14명: 남9, 여5)
+          ['중1-1', '남', ['김류한','윤하준','김재현','박소은','박수아','황수현','김은찬','김태율','강기백']],
+          ['중1-1', '여', ['김가온','김다솜','정하엘','김민수','고건']],
+          // 중1-2 (14명: 여9, 남5)
+          ['중1-2', '여', ['박민아','임하은','권성호','장예솔','전다원','전휘성','황준서','홍슬우','이다엘']],
+          ['중1-2', '남', ['박승민','김하준','여하율','이예준','최예준']],
+          // 중2-1 (21명: 남10, 여11)
+          ['중2-1', '남', ['오해임','이예림','고윤','길상준','김민유','김시은','이지민','김호경','이하준','권태희']],
+          ['중2-1', '여', ['김강민','김건우','박지연','유은','이은성','조민건','김현지','박지원','이규환','길라임','김민석']],
+          // 중3-1 (16명)
+          ['중3-1', '남', ['최민혁','박현서','최정후','오찬솔','양준모','박도율','김은찬','조연우']],
+          ['중3-1', '여', ['김하경','김도은','조나윤','박단비','조아윤','김하윤','유하민','정하영']],
+          // 중3-2 (10명)
+          ['중3-2', '남', ['곽동명','안재우','이성우','박상혁','황지서']],
+          ['중3-2', '여', ['이예진','안설리','박효영','이성희','권하엘']],
+          // 고1-1 (18명: 여14, 남4)
+          ['고1-1', '여', ['정다애','엄수아','지유찬','황지민','안형도','이병철','김준서','이주찬','제시윤','최시우','김윤','이예준','김유환','길상원']],
+          ['고1-1', '남', ['정필지','최윤슬','최성민','이정진']],
+          // 고1-2 (8명)
+          ['고1-2', '남', ['이은우','오세원','이정현','장예찬','김시헌']],
+          ['고1-2', '여', ['박소담','최예일','박선빈']],
+          // 고2-1 (19명: 남6, 여13)
+          ['고2-1', '남', ['신재준','정주웅','함승언','임채원','이서현','김하진']],
+          ['고2-1', '여', ['김서현','최수아','박민영','김예솜','김수림','김민재','김지찬','안리웅','이예찬','정은찬','전한결','김태훈','김주성']],
+          // 고3-1 (9명: 남7, 여2)
+          ['고3-1', '남', ['박강규','박지윤','이태상','진소명','최준혁','박승빈','윤혁준']],
+          ['고3-1', '여', ['이예슬','이해인']],
+        ];
+        let seq = 1;
+        const list = [];
+        groups.forEach(([classId, gender, names]) => {
+          names.forEach(name => {
+            list.push({ id: 's_' + (seq++), name, classId, gender });
+          });
+        });
+        return list;
+      }
+
+      const state = {
+        students: [],
+        attendance: {},
+        year: 2027,
+        month: 1,
+        selectedDate: '',
+        dept: 'ALL',
+        classId: 'ALL',
+        monthlyClass: 'ALL',
+        search: '',
+        unmarkedOnly: false,
+        activeTab: 'attendance',
+      };
+
+      // 유틸
+      const vibrate = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms || 12); } catch (_) {} };
+      const byId = (id) => document.getElementById(id);
+
+      function loadData() {
+        try {
+          const s = JSON.parse(localStorage.getItem(LS_STUDENTS) || 'null');
+          const a = JSON.parse(localStorage.getItem(LS_ATTENDANCE) || 'null');
+          state.students = (Array.isArray(s) && s.length > 0) ? s : buildInitialStudents();
+          state.attendance = (a && typeof a === 'object') ? a : {};
+        } catch (_) {
+          state.students = buildInitialStudents();
+          state.attendance = {};
+        }
+        saveData();
+      }
+
+      function saveData() {
+        try {
+          localStorage.setItem(LS_STUDENTS, JSON.stringify(state.students));
+          localStorage.setItem(LS_ATTENDANCE, JSON.stringify(state.attendance));
+        } catch (_) {}
+      }
+
+      function getSundays(year, month) {
+        const list = [];
+        const d = new Date(year, month - 1, 1);
+        while (d.getMonth() === month - 1) {
+          if (d.getDay() === 0) {
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            list.push({
+              key: `${year}-${m}-${day}`,
+              short: `${month}/${d.getDate()}`,
+              label: `${month}월 ${d.getDate()}일 (주일)`
+            });
+          }
+          d.setDate(d.getDate() + 1);
+        }
+        return list;
+      }
+
+      const CHOSUNG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+      function toChosung(str) {
+        let out = '';
+        for (let i = 0; i < str.length; i++) {
+          const c = str.charCodeAt(i) - 44032;
+          out += (c >= 0 && c <= 11171) ? CHOSUNG[Math.floor(c / 588)] : str[i];
+        }
+        return out;
+      }
+
+      function matchesSearch(name, q) {
+        const t = (q || '').trim();
+        if (!t) return true;
+        return name.includes(t) || toChosung(name).includes(t);
+      }
+
+      function getClassInfo(classId) {
+        return CLASSES.find(c => c.id === classId);
+      }
+
+      function getStatus(dateKey, sid) {
+        return (state.attendance[dateKey] && state.attendance[dateKey][sid]) || 'N';
+      }
+
+      function setStatus(dateKey, sid, status) {
+        if (!state.attendance[dateKey]) state.attendance[dateKey] = {};
+        if (status === 'N') delete state.attendance[dateKey][sid];
+        else state.attendance[dateKey][sid] = status;
+        saveData();
+        renderAll();
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = byId('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        el.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.remove('opacity-100');
+          el.classList.add('opacity-0');
+        }, 1600);
+      }
+
+      function openModal(id) {
+        const el = byId(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = byId(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      let confirmCb = null;
+      function askConfirm(title, desc, cb) {
+        byId('confirmTitle').textContent = title;
+        byId('confirmDesc').textContent = desc;
+        confirmCb = cb;
+        openModal('modalConfirm');
+      }
+
+      function getFilteredStudents(ignoreUnmarked) {
+        return state.students.filter(s => {
+          const cls = getClassInfo(s.classId);
+          if (state.dept !== 'ALL' && cls && cls.dept !== state.dept) return false;
+          if (state.classId !== 'ALL' && s.classId !== state.classId) return false;
+          if (!matchesSearch(s.name, state.search)) return false;
+          if (!ignoreUnmarked && state.unmarkedOnly && getStatus(state.selectedDate, s.id) !== 'N') return false;
+          return true;
+        });
+      }
+
+      // ==================== 렌더링 ====================
+      function renderSelectors() {
+        const mSel = byId('monthSelect');
+        if (mSel.options.length === 0) {
+          for (let m = 1; m <= 12; m++) {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = `2027년 ${m}월`;
+            opt.className = 'text-slate-800';
+            mSel.appendChild(opt);
+          }
+        }
+        mSel.value = String(state.month);
+
+        const sundays = getSundays(state.year, state.month);
+        if (!sundays.some(s => s.key === state.selectedDate)) {
+          state.selectedDate = sundays[0].key;
+        }
+        const sSel = byId('sundaySelect');
+        sSel.innerHTML = sundays.map((s, i) =>
+          `<option value="${s.key}" class="text-slate-800">${i + 1}주차 · ${s.short} (주일)</option>`
+        ).join('');
+        sSel.value = state.selectedDate;
+
+        const mcSel = byId('monthlyClassSelect');
+        mcSel.innerHTML = `<option value="ALL">전체 반 (${state.students.length}명)</option>` +
+          CLASSES.map(c => {
+            const cnt = state.students.filter(s => s.classId === c.id).length;
+            return `<option value="${c.id}">${c.label} (${cnt}명)</option>`;
+          }).join('');
+        mcSel.value = state.monthlyClass;
+
+        const eSel = byId('editClass');
+        if (eSel.options.length === 0) {
+          eSel.innerHTML = CLASSES.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+        }
+      }
+
+      function renderFilters() {
+        const total = state.students.length;
+        const mid = state.students.filter(s => getClassInfo(s.classId)?.dept === 'MIDDLE').length;
+        const high = state.students.filter(s => getClassInfo(s.classId)?.dept === 'HIGH').length;
+
+        byId('cntDeptAll').textContent = total;
+        byId('cntDeptMiddle').textContent = mid;
+        byId('cntDeptHigh').textContent = high;
+        byId('settingsTotalCount').textContent = total;
+        byId('settingsMidCount').textContent = `${mid}명`;
+        byId('settingsHighCount').textContent = `${high}명`;
+
+        document.querySelectorAll('.dept-tab').forEach(btn => {
+          const active = btn.dataset.dept === state.dept;
+          btn.className = 'dept-tab py-1.5 rounded-lg text-xs font-bold transition ' +
+            (active ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500');
+        });
+
+        const avail = CLASSES.filter(c => state.dept === 'ALL' || c.dept === state.dept);
+        const chips = byId('classChips');
+        chips.innerHTML = `
+          <button type="button" data-cid="ALL" class="class-chip press-scale shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+            state.classId === 'ALL' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'
+          }">전체 반</button>
+        ` + avail.map(c => {
+          const active = state.classId === c.id;
+          const cnt = state.students.filter(s => s.classId === c.id).length;
+          return `
+            <button type="button" data-cid="${c.id}" class="class-chip press-scale shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+              active ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200'
+            }">${c.id} <span class="opacity-75">${cnt}</span></button>
+          `;
+        }).join('');
+
+        chips.querySelectorAll('.class-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            vibrate(10);
+            state.classId = btn.dataset.cid;
+            renderAll();
+          });
+        });
+
+        const tBtn = byId('btnToggleUnmarked');
+        tBtn.className = state.unmarkedOnly
+          ? 'press-scale flex-1 py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-slate-800 text-white border-slate-800 shadow-sm'
+          : 'press-scale flex-1 py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition bg-white text-slate-600 border-slate-200 shadow-sm';
+
+        const banner = byId('teacherBanner');
+        if (state.classId !== 'ALL') {
+          const cls = getClassInfo(state.classId);
+          banner.classList.remove('hidden');
+          byId('teacherBannerTitle').textContent = `${cls.label} 담임 교사`;
+          byId('teacherBannerNames').textContent = cls.teachers.map(t => t.name).join(', ');
+          byId('teacherBannerCalls').innerHTML = cls.teachers.map(t =>
+            `<a href="tel:${t.phone}" class="press-scale px-2.5 py-2 rounded-xl bg-white border border-blue-200 text-blue-700 text-[11px] font-bold">전화(${t.name})</a>`
+          ).join('');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      function renderSummary() {
+        const sundays = getSundays(state.year, state.month);
+        const cur = sundays.find(s => s.key === state.selectedDate) || sundays[0];
+        byId('summaryDate').textContent = `${cur.short} (주일)`;
+
+        const list = getFilteredStudents(true);
+        const scope = state.classId !== 'ALL'
+          ? getClassInfo(state.classId).label
+          : (state.dept === 'MIDDLE' ? '중학부' : state.dept === 'HIGH' ? '고등부' : '전체');
+        byId('summaryScope').textContent = `${scope} ${list.length}명`;
+
+        let p = 0, a = 0, l = 0, n = 0;
+        list.forEach(s => {
+          const st = getStatus(state.selectedDate, s.id);
+          if (st === 'P') p++;
+          else if (st === 'A') a++;
+          else if (st === 'L') l++;
+          else n++;
+        });
+        const rate = list.length ? Math.round(((p + l) / list.length) * 100) : 0;
+        byId('statP').textContent = p;
+        byId('statA').textContent = a;
+        byId('statL').textContent = l;
+        byId('statN').textContent = n;
+        byId('summaryRate').textContent = `출석률 ${rate}%`;
+      }
+
+      function renderStudentList() {
+        const box = byId('studentList');
+        const list = getFilteredStudents(false);
+
+        if (list.length === 0) {
+          box.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200/70 text-sm font-bold text-slate-500">${
+            state.unmarkedOnly ? '모든 학생의 출석 체크가 완료되었습니다!' : '검색 결과가 없습니다.'
+          }</div>`;
+          return;
+        }
+
+        box.innerHTML = list.map(s => {
+          const st = getStatus(state.selectedDate, s.id);
+          const cardBg =
+            st === 'P' ? 'bg-emerald-50/70 border-emerald-200' :
+            st === 'A' ? 'bg-rose-50/70 border-rose-200' :
+            st === 'L' ? 'bg-amber-50/70 border-amber-200' :
+            'bg-white border-slate-200/80';
+
+          const badge =
+            st === 'P' ? '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] leading-none font-medium whitespace-nowrap shrink-0">출석</span>' :
+            st === 'A' ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] leading-none font-medium whitespace-nowrap shrink-0">결석</span>' :
+            st === 'L' ? '<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] leading-none font-medium whitespace-nowrap shrink-0">지각</span>' :
+            '<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] leading-none font-medium whitespace-nowrap shrink-0">미체크</span>';
+
+          const gCls = s.gender === '여' ? 'text-pink-600 bg-pink-50' : 'text-blue-600 bg-blue-50';
+
+          return `
+            <div data-id="${s.id}" class="student-card min-h-[60px] rounded-2xl border px-3 py-2.5 flex items-center justify-between gap-2 shadow-sm transition ${cardBg}">
+              <div class="flex-1 min-w-0 flex flex-col gap-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="w-6 h-6 rounded-full ${gCls} flex items-center justify-center text-[11px] font-bold whitespace-nowrap shrink-0">${s.gender}</span>
+                  <span class="text-[15px] font-bold text-slate-900 whitespace-nowrap shrink-0 leading-tight">${s.name}</span>
+                </div>
+                <div class="flex items-center gap-1.5 pl-0.5">
+                  <span class="text-[11px] font-medium text-slate-500 whitespace-nowrap shrink-0">${s.classId}반</span>
+                  ${badge}
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-set="P" class="status-btn press-scale att-btn rounded-xl text-[13px] font-bold border transition ${
+                  st === 'P' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-emerald-700 border-slate-200'
+                }">출</button>
+                <button type="button" data-set="A" class="status-btn press-scale att-btn rounded-xl text-[13px] font-bold border transition ${
+                  st === 'A' ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white text-rose-700 border-slate-200'
+                }">결</button>
+                <button type="button" data-set="L" class="status-btn press-scale att-btn rounded-xl text-[13px] font-bold border transition ${
+                  st === 'L' ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-white text-amber-700 border-slate-200'
+                }">지</button>
+                <button type="button" class="btn-edit w-6 h-10 flex items-center justify-center text-slate-400 hover:text-slate-600 text-lg font-bold shrink-0" aria-label="수정">⋮</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        box.querySelectorAll('.student-card').forEach(card => {
+          const sid = card.dataset.id;
+          card.querySelectorAll('.status-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              vibrate(14);
+              const next = btn.dataset.set;
+              const cur = getStatus(state.selectedDate, sid);
+              setStatus(state.selectedDate, sid, cur === next ? 'N' : next);
+            });
+          });
+          card.querySelector('.btn-edit').addEventListener('click', () => {
+            vibrate(10);
+            openEditStudent(sid);
+          });
+        });
+      }
+
+      function renderMonthlyTable() {
+        const sundays = getSundays(state.year, state.month);
+        byId('monthlyHeading').textContent = `2027년 ${state.month}월 출석 현황표`;
+        byId('btnExportLabel').textContent = `2027년 ${state.month}월 출석부 CSV 다운로드`;
+
+        const list = state.students.filter(s => state.monthlyClass === 'ALL' || s.classId === state.monthlyClass);
+        const totals = sundays.map(sun =>
+          list.reduce((acc, s) => {
+            const st = getStatus(sun.key, s.id);
+            return acc + ((st === 'P' || st === 'L') ? 1 : 0);
+          }, 0)
+        );
+
+        byId('monthlyThead').innerHTML = `
+          <tr>
+            <th class="py-2.5 px-2.5 text-left sticky left-0 z-20 bg-slate-50 sticky-col-shadow min-w-[88px] whitespace-nowrap">이름 (반)</th>
+            ${sundays.map((s, i) => `
+              <th class="py-2 px-1 min-w-[44px]">
+                <div class="font-bold text-slate-700">${i + 1}주</div>
+                <div class="text-[10px] font-normal text-slate-400">${s.short}</div>
+              </th>
+            `).join('')}
+            <th class="py-2.5 px-2 min-w-[42px] text-blue-700">합계</th>
+          </tr>
+          <tr class="bg-blue-50/70 border-t border-slate-200">
+            <th class="py-1.5 px-2.5 text-left sticky left-0 z-20 bg-blue-50 sticky-col-shadow text-[11px] font-bold text-blue-800 whitespace-nowrap">출석 합계</th>
+            ${totals.map(t => `<th class="py-1.5 px-1 text-[11px] font-extrabold text-blue-700">${t}</th>`).join('')}
+            <th class="py-1.5 px-2 text-[11px] font-extrabold text-blue-800">-</th>
+          </tr>
+        `;
+
+        byId('monthlyTbody').innerHTML = list.map(s => {
+          let sum = 0;
+          const cells = sundays.map(sun => {
+            const st = getStatus(sun.key, s.id);
+            if (st === 'P' || st === 'L') sum++;
+            const mark =
+              st === 'P' ? '<span class="text-emerald-600 font-extrabold">O</span>' :
+              st === 'A' ? '<span class="text-rose-500 font-extrabold">X</span>' :
+              st === 'L' ? '<span class="text-amber-500 font-extrabold">△</span>' :
+              '<span class="text-slate-300">·</span>';
+            return `<td class="py-2.5 px-1">${mark}</td>`;
+          }).join('');
+          return `
+            <tr>
+              <td class="py-2.5 px-2.5 text-left sticky left-0 z-10 bg-white sticky-col-shadow min-w-[88px] whitespace-nowrap">
+                <div class="font-bold text-slate-800 whitespace-nowrap">${s.name}</div>
+                <div class="text-[10px] text-slate-400 whitespace-nowrap">${s.classId}·${s.gender}</div>
+              </td>
+              ${cells}
+              <td class="py-2.5 px-2 font-extrabold text-blue-600 bg-blue-50/30">${sum}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderStats() {
+        const sundays = getSundays(state.year, state.month);
+        const cur = sundays.find(s => s.key === state.selectedDate) || sundays[0];
+        byId('statsDateLabel').textContent = cur.label;
+
+        const calc = (arr) => {
+          let p = 0, a = 0, l = 0;
+          arr.forEach(m => {
+            const st = getStatus(state.selectedDate, m.id);
+            if (st === 'P') p++;
+            else if (st === 'A') a++;
+            else if (st === 'L') l++;
+          });
+          return { p, a, l, total: arr.length, rate: arr.length ? Math.round(((p + l) / arr.length) * 100) : 0 };
+        };
+
+        const all = calc(state.students);
+        const mid = calc(state.students.filter(s => getClassInfo(s.classId)?.dept === 'MIDDLE'));
+        const high = calc(state.students.filter(s => getClassInfo(s.classId)?.dept === 'HIGH'));
+
+        byId('statsOverallBadge').textContent = `전체 ${all.rate}% (${all.p + all.l}/${all.total})`;
+
+        byId('deptProgressList').innerHTML = [
+          { label: '중학부', color: 'bg-blue-600', st: mid },
+          { label: '고등부', color: 'bg-indigo-600', st: high },
+        ].map(x => `
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="font-bold text-slate-700">${x.label} <span class="text-slate-400 font-normal">(${x.st.total}명)</span></span>
+              <span class="font-bold text-slate-800">${x.st.p + x.st.l}명 · ${x.st.rate}%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${x.color} rounded-full transition-all duration-300" style="width:${x.st.rate}%"></div>
+            </div>
+          </div>
+        `).join('');
+
+        byId('classProgressList').innerHTML = CLASSES.map(cls => {
+          const st = calc(state.students.filter(s => s.classId === cls.id));
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-700">${cls.label} <span class="text-slate-400 font-normal">(${st.total})</span></span>
+                <span class="text-slate-600">
+                  <span class="text-emerald-600 font-semibold">출${st.p}</span>
+                  <span class="text-rose-500 font-semibold ml-1">결${st.a}</span>
+                  <span class="text-amber-500 font-semibold ml-1">지${st.l}</span>
+                  <strong class="text-slate-800 ml-1.5">${st.rate}%</strong>
+                </span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${cls.dept === 'MIDDLE' ? 'bg-blue-500' : 'bg-indigo-500'} rounded-full transition-all duration-300" style="width:${st.rate}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        byId('teacherDirectory').innerHTML = CLASSES.map(cls => `
+          <div class="py-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-800">${cls.label}</div>
+              <div class="text-[11px] text-slate-500 truncate">${cls.teachers.map(t => `${t.name} (${t.phone})`).join(', ')}</div>
+            </div>
+            <div class="flex gap-1 shrink-0">
+              ${cls.teachers.map(t =>
+                `<a href="tel:${t.phone}" class="press-scale px-2.5 py-2 rounded-xl bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-bold">${t.name}</a>`
+              ).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderAll() {
+        renderSelectors();
+        renderFilters();
+        renderSummary();
+        renderStudentList();
+        renderMonthlyTable();
+        renderStats();
+      }
+
+      // 학생 모달
+      function openAddStudent() {
+        byId('modalStudentTitle').textContent = '새 학생 추가';
+        byId('editId').value = '';
+        byId('editName').value = '';
+        byId('editClass').value = state.classId !== 'ALL' ? state.classId : '중1-1';
+        byId('editGender').value = '남';
+        byId('btnDeleteStudent').classList.add('hidden');
+        openModal('modalStudent');
+      }
+
+      function openEditStudent(id) {
+        const s = state.students.find(x => x.id === id);
+        if (!s) return;
+        byId('modalStudentTitle').textContent = '학생 정보 수정';
+        byId('editId').value = s.id;
+        byId('editName').value = s.name;
+        byId('editClass').value = s.classId;
+        byId('editGender').value = s.gender;
+        byId('btnDeleteStudent').classList.remove('hidden');
+        openModal('modalStudent');
+      }
+
+      function exportCsv() {
+        const sundays = getSundays(state.year, state.month);
+        const headers = ['반', '성별', '이름', ...sundays.map((s, i) => `${i + 1}주(${s.short})`), '출석', '결석', '지각'];
+        const rows = state.students.map(s => {
+          let p = 0, a = 0, l = 0;
+          const marks = sundays.map(sun => {
+            const st = getStatus(sun.key, s.id);
+            if (st === 'P') { p++; return 'O'; }
+            if (st === 'A') { a++; return 'X'; }
+            if (st === 'L') { l++; return '△'; }
+            return '';
+          });
+          return [s.classId, s.gender, s.name, ...marks, p, a, l];
+        });
+        const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `2027_이룸교회_중고등부_출석부_${state.month}월.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`${state.month}월 CSV 파일이 다운로드되었습니다.`);
+      }
+
+      // ==================== 비밀번호 잠금 로직 ====================
+      let pinInput = '';
+      let pinBusy = false;
+
+      function updatePinDots(isError) {
+        const dots = document.querySelectorAll('#pinDots .pin-dot');
+        dots.forEach((dot, idx) => {
+          if (isError) {
+            dot.className = 'pin-dot w-4 h-4 rounded-full border-2 border-rose-500 bg-rose-500 transition-all duration-150';
+          } else if (idx < pinInput.length) {
+            dot.className = 'pin-dot w-4 h-4 rounded-full border-2 border-blue-600 bg-blue-600 scale-110 transition-all duration-150';
+          } else {
+            dot.className = 'pin-dot w-4 h-4 rounded-full border-2 border-slate-300 bg-transparent transition-all duration-150';
+          }
+        });
+      }
+
+      function unlockApp() {
+        const lock = byId('lockScreen');
+        const app = byId('appRoot');
+        app.classList.remove('hidden');
+        lock.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => { lock.classList.add('hidden'); }, 200);
+        window.scrollTo(0, 0);
+        renderAll();
+      }
+
+      function lockApp() {
+        try { localStorage.removeItem(LS_UNLOCK); } catch (_) {}
+        pinInput = '';
+        pinBusy = false;
+        updatePinDots(false);
+        byId('pinError').classList.add('opacity-0');
+        byId('rememberUnlock').checked = false;
+        const lock = byId('lockScreen');
+        byId('appRoot').classList.add('hidden');
+        lock.classList.remove('hidden', 'pointer-events-none', 'opacity-0');
+      }
+
+      function pressPin(key) {
+        if (pinBusy) return;
+        byId('pinError').classList.add('opacity-0');
+
+        if (key === 'C') {
+          vibrate(10);
+          pinInput = '';
+          updatePinDots(false);
+          return;
+        }
+        if (key === 'BS') {
+          vibrate(10);
+          pinInput = pinInput.slice(0, -1);
+          updatePinDots(false);
+          return;
+        }
+        if (!/^\d$/.test(key) || pinInput.length >= 4) return;
+
+        vibrate(12);
+        pinInput += key;
+        updatePinDots(false);
+
+        if (pinInput.length === 4) {
+          if (pinInput === APP_PASSWORD) {
+            pinBusy = true;
+            vibrate(25);
+            if (byId('rememberUnlock').checked) {
+              try { localStorage.setItem(LS_UNLOCK, 'true'); } catch (_) {}
+            }
+            setTimeout(() => {
+              unlockApp();
+              pinInput = '';
+              pinBusy = false;
+            }, 100);
+          } else {
+            pinBusy = true;
+            vibrate([60, 40, 60]);
+            updatePinDots(true);
+            byId('pinError').classList.remove('opacity-0');
+            const dots = byId('pinDots');
+            dots.classList.remove('animate-pin-shake');
+            void dots.offsetWidth;
+            dots.classList.add('animate-pin-shake');
+            setTimeout(() => {
+              pinInput = '';
+              updatePinDots(false);
+              dots.classList.remove('animate-pin-shake');
+              pinBusy = false;
+            }, 500);
+          }
+        }
+      }
+
+      // ==================== 이벤트 연결 ====================
+      function bindEvents() {
+        // PIN 키패드
+        document.querySelectorAll('[data-pin]').forEach(btn => {
+          btn.addEventListener('click', () => pressPin(btn.getAttribute('data-pin')));
+        });
+        window.addEventListener('keydown', (e) => {
+          const lock = byId('lockScreen');
+          if (!lock || lock.classList.contains('hidden')) return;
+          if (/^\d$/.test(e.key)) pressPin(e.key);
+          else if (e.key === 'Backspace') pressPin('BS');
+          else if (e.key === 'Escape') pressPin('C');
+        });
+
+        // 월 / 주일 선택
+        byId('monthSelect').addEventListener('change', (e) => {
+          state.month = Number(e.target.value);
+          state.selectedDate = getSundays(state.year, state.month)[0].key;
+          renderAll();
+        });
+        byId('sundaySelect').addEventListener('change', (e) => {
+          state.selectedDate = e.target.value;
+          renderAll();
+        });
+
+        // 부서 필터
+        document.querySelectorAll('.dept-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            vibrate(10);
+            state.dept = btn.dataset.dept;
+            state.classId = 'ALL';
+            renderAll();
+          });
+        });
+
+        // 검색
+        const sInput = byId('searchInput');
+        sInput.addEventListener('input', (e) => {
+          state.search = e.target.value;
+          byId('btnClearSearch').classList.toggle('hidden', !state.search);
+          renderStudentList();
+        });
+        byId('btnClearSearch').addEventListener('click', () => {
+          sInput.value = '';
+          state.search = '';
+          byId('btnClearSearch').classList.add('hidden');
+          renderStudentList();
+        });
+
+        // 미체크만 보기 / 전체 출석
+        byId('btnToggleUnmarked').addEventListener('click', () => {
+          vibrate(10);
+          state.unmarkedOnly = !state.unmarkedOnly;
+          renderFilters();
+          renderStudentList();
+        });
+        byId('btnMarkAllPresent').addEventListener('click', () => {
+          const targets = getFilteredStudents(true);
+          if (targets.length === 0) return;
+          askConfirm('전체 출석 처리', `현재 보이는 ${targets.length}명을 모두 출석으로 표시할까요?`, () => {
+            if (!state.attendance[state.selectedDate]) state.attendance[state.selectedDate] = {};
+            targets.forEach(s => { state.attendance[state.selectedDate][s.id] = 'P'; });
+            saveData();
+            renderAll();
+            showToast(`${targets.length}명 전체 출석 처리 완료!`);
+          });
+        });
+
+        // 하단 탭 전환
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            vibrate(10);
+            const tab = btn.dataset.tab;
+            state.activeTab = tab;
+            ['attendance', 'monthly', 'stats', 'settings'].forEach(t => {
+              byId(`tab-${t}`).classList.toggle('hidden', t !== tab);
+            });
+            byId('filterHeader').classList.toggle('hidden', tab !== 'attendance');
+            document.querySelectorAll('.nav-btn').forEach(b => {
+              const active = b.dataset.tab === tab;
+              b.className = 'nav-btn flex flex-col items-center justify-center gap-1 transition ' +
+                (active ? 'text-blue-600 font-bold' : 'text-slate-400 font-medium');
+            });
+            window.scrollTo(0, 0);
+          });
+        });
+
+        // 월별 현황표 반 선택
+        byId('monthlyClassSelect').addEventListener('change', (e) => {
+          state.monthlyClass = e.target.value;
+          renderMonthlyTable();
+        });
+
+        // 연락처 모달 & 닫기
+        byId('btnOpenLeaders').addEventListener('click', () => openModal('modalLeaders'));
+        document.querySelectorAll('[data-close]').forEach(btn => {
+          btn.addEventListener('click', () => closeModal(btn.dataset.close));
+        });
+
+        // 확인 다이얼로그
+        byId('btnConfirmCancel').addEventListener('click', () => { confirmCb = null; closeModal('modalConfirm'); });
+        byId('btnConfirmOk').addEventListener('click', () => {
+          const fn = confirmCb;
+          confirmCb = null;
+          closeModal('modalConfirm');
+          if (fn) fn();
+        });
+
+        // 학생 추가 / 수정 / 삭제
+        byId('btnAddStudent').addEventListener('click', openAddStudent);
+        byId('formStudent').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = byId('editId').value;
+          const name = byId('editName').value.trim();
+          const classId = byId('editClass').value;
+          const gender = byId('editGender').value;
+          if (!name) return;
+
+          if (id) {
+            const target = state.students.find(s => s.id === id);
+            if (target) { target.name = name; target.classId = classId; target.gender = gender; }
+            showToast('학생 정보가 수정되었습니다.');
+          } else {
+            state.students.push({ id: 's_' + Date.now(), name, classId, gender });
+            showToast(`${name} 학생이 추가되었습니다.`);
+          }
+          saveData();
+          closeModal('modalStudent');
+          renderAll();
+        });
+        byId('btnDeleteStudent').addEventListener('click', () => {
+          const id = byId('editId').value;
+          if (!id) return;
+          askConfirm('학생 삭제', '해당 학생을 명단에서 삭제할까요?', () => {
+            state.students = state.students.filter(s => s.id !== id);
+            saveData();
+            closeModal('modalStudent');
+            renderAll();
+            showToast('학생이 삭제되었습니다.');
+          });
+        });
+
+        // CSV / 초기화 / 잠금
+        byId('btnExportCsv').addEventListener('click', exportCsv);
+        byId('btnResetDay').addEventListener('click', () => {
+          askConfirm('현재 주일 초기화', `${state.selectedDate} 출석 기록을 모두 지울까요?`, () => {
+            delete state.attendance[state.selectedDate];
+            saveData();
+            renderAll();
+            showToast('현재 주일 기록이 초기화되었습니다.');
+          });
+        });
+        byId('btnResetMonth').addEventListener('click', () => {
+          askConfirm('현재 월 초기화', `2027년 ${state.month}월 전체 출석 기록을 삭제할까요?`, () => {
+            getSundays(state.year, state.month).forEach(s => { delete state.attendance[s.key]; });
+            saveData();
+            renderAll();
+            showToast(`${state.month}월 기록이 초기화되었습니다.`);
+          });
+        });
+        byId('btnLockApp').addEventListener('click', lockApp);
+      }
+
+      // ==================== 앱 초기화 ====================
+      loadData();
+      bindEvents();
+      renderAll();
+
+      // '이 기기에서 잠금 해제 유지'가 체크되어 있으면 바로 메인 화면 표시
+      let keepUnlocked = false;
+      try { keepUnlocked = localStorage.getItem(LS_UNLOCK) === 'true'; } catch (_) {}
+      if (keepUnlocked) {
+        unlockApp();
+      }
+    })();
+  </script>
+</body>
+</html>
+```
