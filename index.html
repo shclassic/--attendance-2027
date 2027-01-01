@@ -747,29 +747,29 @@
         return a.name.localeCompare(b.name, 'ko');
       });
     }
-     function setAttendance(studentId, status) {
+      function setAttendance(studentId, status) {
       if (!state.records[state.sunday]) state.records[state.sunday] = {};
-      const nextVal = state.records[state.sunday][studentId] === status ? null : status;
+      const isCancel = state.records[state.sunday][studentId] === status;
 
-      if (nextVal === null) {
+      if (isCancel) {
         delete state.records[state.sunday][studentId];
       } else {
-        state.records[state.sunday][studentId] = nextVal;
+        state.records[state.sunday][studentId] = status;
       }
 
       if (navigator.vibrate) navigator.vibrate(15);
       saveLocal();
       renderAll();
 
-      // 전체가 아니라 '방금 누른 학생 1명의 그 주일 기록'만 서버에 안전하게 업데이트
+      // 서버에서 확실하게 삭제(해제) 또는 변경되도록 update() 사용
       if (state.firebaseReady && docRef) {
-        const updateData = {};
-        updateData[`records.${state.sunday}.${studentId}`] = nextVal === null
+        const updatePayload = { updatedAt: Date.now() };
+        updatePayload[`records.${state.sunday}.${studentId}`] = isCancel
           ? firebase.firestore.FieldValue.delete()
-          : nextVal;
-        updateData.updatedAt = Date.now();
+          : status;
 
-        docRef.update(updateData).catch(() => {
+        docRef.update(updatePayload).catch(err => {
+          console.warn('단일 업데이트 실패, 전체 동기화 시도:', err);
           syncToCloud();
         });
       }
