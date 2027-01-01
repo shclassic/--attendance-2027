@@ -154,6 +154,9 @@
             </div>
             <span id="summaryRateLabel" class="font-bold text-blue-600">출석률 0%</span>
           </div>
+          <!-- 선택한 반 담임 교사 이름 표시 -->
+          <div id="classTeacherBar" class="hidden mb-2.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-xs font-semibold text-slate-700"></div>
+
           <div class="grid grid-cols-4 gap-2 text-center">
             <div class="bg-emerald-50 rounded-xl py-2">
               <div class="text-[11px] font-semibold text-emerald-700">출석</div>
@@ -851,7 +854,19 @@
       document.getElementById('sumAbsent').textContent = a;
       document.getElementById('sumLate').textContent = l;
       document.getElementById('sumUnchecked').textContent = u;
-
+ // 선택한 반의 담임 교사 이름만 깔끔하게 표시
+      const teacherBar = document.getElementById('classTeacherBar');
+      if (state.cls !== '전체') {
+        const matched = TEACHERS.filter(t => t.role === state.cls);
+        if (matched.length > 0) {
+          teacherBar.textContent = `담임 교사 · ${matched.map(t => t.name).join(', ')}`;
+          teacherBar.classList.remove('hidden');
+        } else {
+          teacherBar.classList.add('hidden');
+        }
+      } else {
+        teacherBar.classList.add('hidden');
+      }
       const listEl = document.getElementById('studentList');
       const filtered = getFilteredStudents();
       if (!filtered.length) {
