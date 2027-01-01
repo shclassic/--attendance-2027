@@ -252,20 +252,26 @@
         </div>
 
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2">
-          <h2 class="text-sm font-bold text-slate-800 mb-1">데이터 관리</h2>
-          <button id="exportCsvBtn" type="button" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold press-scale">
-            현재 월 출석부 CSV 다운로드
-          </button>
-          <button id="resetWeekBtn" type="button" class="w-full py-2.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-sm font-bold press-scale">
-            선택한 주일 출석 초기화
-          </button>
-          <button id="resetMonthBtn" type="button" class="w-full py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-sm font-bold press-scale">
-            현재 월 출석 전체 초기화
-          </button>
-          <button id="lockAppBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 text-white text-sm font-bold press-scale">
-            앱 잠금 (로그아웃)
-          </button>
-        </div>
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-bold text-slate-800">데이터 관리 (운영자 전용)</h2>
+            <button id="adminToggleBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 press-scale">
+              🔒 잠금 해제
+            </button>
+          </div>
+          <div id="adminControls" class="hidden space-y-2 pt-1">
+            <button id="exportCsvBtn" type="button" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold press-scale">
+              현재 월 출석부 CSV 다운로드
+            </button>
+            <button id="resetWeekBtn" type="button" class="w-full py-2.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-sm font-bold press-scale">
+              선택한 주일 출석 초기화
+            </button>
+            <button id="resetMonthBtn" type="button" class="w-full py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-sm font-bold press-scale">
+              현재 월 출석 전체 초기화
+            </button>
+            <button id="lockAppBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 text-white text-sm font-bold press-scale">
+              앱 잠금 (로그아웃)
+            </button>
+          </div>
 
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 text-xs text-slate-600 space-y-1">
           <div class="font-bold text-slate-800">동기화 상태</div>
@@ -1181,15 +1187,62 @@ document.getElementById('toggleClassLockBtn').addEventListener('click', () => {
       document.getElementById('resetWeekBtn').addEventListener('click', () => {
         if (!confirm(`${state.sunday} 출석 기록을 모두 초기화할까요?`)) return;
         delete state.records[state.sunday];
-        syncToCloud();
+        saveLocal();
         renderAll();
+        if (state.firebaseReady && docRef) {
+          const updatePayload = { updatedAt: Date.now() };
+          updatePayload[`records.${state.sunday}`] = firebase.firestore.FieldValue.delete();
+          docRef.update(updatePayload).catch(() => syncToCloud());
+        }
       });
 
       document.getElementById('resetMonthBtn').addEventListener('click', () => {
         if (!confirm(`2027년 ${state.month}월 전체 출석 기록을 초기화할까요?`)) return;
-        getSundaysInMonth(2027, state.month).forEach(s => delete state.records[s.key]);
-        syncToCloud();
+        const sundays = getSundaysInMonth(2027, state.month);
+        const updatePayload = { updatedAt: Date.now() };
+        sundays.forEach(s => {
+          delete state.records[s.key];
+          updatePayload[`records.${s.key}`] = firebase.firestore.FieldValue.delete();
+        });
+        saveLocal();
         renderAll();
+        if (state.firebaseReady && docRef) {
+          docRef.update(updatePayload).catch(() => syncToCloud());
+        }
+      });
+
+      const ADMIN_PIN = '0690'; // ★ 원하시는 운영자 전용 4자리 비밀번호로 변경하세요
+      let isAdminUnlocked = false;
+
+      function updateAdminUI() {
+        const controls = document.getElementById('adminControls');
+        const btn = document.getElementById('adminToggleBtn');
+        if (!controls || !btn) return;
+        if (isAdminUnlocked) {
+          controls.classList.remove('hidden');
+          btn.textContent = '🔓 운영자 모드 닫기';
+          btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-600 text-white border border-blue-600 press-scale';
+        } else {
+          controls.classList.add('hidden');
+          btn.textContent = '🔒 잠금 해제';
+          btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 press-scale';
+        }
+      }
+
+      document.getElementById('adminToggleBtn').addEventListener('click', () => {
+        if (isAdminUnlocked) {
+          isAdminUnlocked = false;
+          updateAdminUI();
+          return;
+        }
+        const input = prompt('운영자 전용 비밀번호를 입력하세요.');
+        if (input === null) return;
+        if (input === ADMIN_PIN) {
+          isAdminUnlocked = true;
+          updateAdminUI();
+        } else {
+          alert('운영자 비밀번호가 일치하지 않습니다.');
+        }
       });
 
       document.getElementById('lockAppBtn').addEventListener('click', () => {
