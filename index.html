@@ -265,27 +265,44 @@
       </section>
     </main>
 
-    <!-- 하단 고정 내비게이션 -->
-    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-200 bottom-bar-safe z-30">
-      <div class="grid grid-cols-4 h-16">
-        <button type="button" data-tab="tabCheck" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-blue-600 font-bold text-[11px]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span>출석 체크</span>
-        </button>
-        <button type="button" data-tab="tabMatrix" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium text-[11px]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M10 3v18M14 3v18M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/></svg>
-          <span>월별 현황표</span>
-        </button>
-        <button type="button" data-tab="tabStats" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium text-[11px]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-          <span>통계·연락처</span>
-        </button>
-        <button type="button" data-tab="tabSettings" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 font-medium text-[11px]">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          <span>설정/관리</span>
-        </button>
+ <!-- ===================== 학생 정보 수정 모달 ===================== -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-xs p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">학생 정보 수정</h3>
+        <button id="editCancelBtn" type="button" class="text-slate-400 hover:text-slate-600 text-lg font-bold px-1">✕</button>
       </div>
-    </nav>
+      <div class="space-y-2.5">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">이름</label>
+          <input id="editName" type="text" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-500 mb-1">성별</label>
+          <select id="editGender" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white outline-none">
+            <option value="남">남</option>
+            <option value="여">여</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">부서</label>
+            <select id="editDept" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white outline-none">
+              <option value="중학부">중학부</option>
+              <option value="고등부">고등부</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">반 (학년 이동)</label>
+            <select id="editClass" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white outline-none"></select>
+          </div>
+        </div>
+      </div>
+      <div class="pt-2 space-y-2">
+        <button id="editSaveBtn" type="button" class="w-full py-2.5 rounded-xl bg-blue-600 text-white text-sm font-bold press-scale">저장하기</button>
+        <button id="editDeleteBtn" type="button" class="w-full py-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-sm font-bold press-scale">학생 삭제</button>
+      </div>
+    </div>
   </div>
 
   <!-- ===================== 독립 비밀번호 잠금 스크립트 ===================== -->
