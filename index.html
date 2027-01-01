@@ -870,22 +870,12 @@
         `;
       }).join('');
 
-      listEl.querySelectorAll('[data-att]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          setAttendance(btn.getAttribute('data-att'), btn.getAttribute('data-val'));
-        });
-      });
-
       listEl.querySelectorAll('[data-del]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-del');
           const st = state.students.find(x => x.id === id);
           if (!st) return;
-          if (confirm(`${st.name} (${st.cls}) 학생을 명단에서 삭제할까요?`)) {
-            state.students = state.students.filter(x => x.id !== id);
-            syncToCloud();
-            renderAll();
-          }
+          openEditModal(st);
         });
       });
     }
@@ -1066,6 +1056,69 @@
         if (typeof window.lockAttendanceApp === 'function') window.lockAttendanceApp();
       });
     }
+    let editingStudentId = null;
+
+    function openEditModal(st) {
+      editingStudentId = st.id;
+      const editClass = document.getElementById('editClass');
+      if (editClass.options.length === 0) {
+        CLASS_LIST.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c;
+          opt.textContent = c;
+          editClass.appendChild(opt);
+        });
+      }
+      document.getElementById('editName').value = st.name;
+      document.getElementById('editGender').value = st.gender;
+      document.getElementById('editDept').value = st.dept;
+      editClass.value = st.cls;
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      editingStudentId = null;
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    document.getElementById('editCancelBtn').addEventListener('click', closeEditModal);
+
+    // 반 선택 시 부서 자동 맞춤 (중1~3 -> 중학부, 고1~3 -> 고등부)
+    document.getElementById('editClass').addEventListener('change', e => {
+      const cls = e.target.value;
+      document.getElementById('editDept').value = cls.startsWith('중') ? '중학부' : '고등부';
+    });
+
+    document.getElementById('editSaveBtn').addEventListener('click', () => {
+      if (!editingStudentId) return;
+      const name = document.getElementById('editName').value.trim();
+      const gender = document.getElementById('editGender').value;
+      const dept = document.getElementById('editDept').value;
+      const cls = document.getElementById('editClass').value;
+      if (!name) return alert('이름을 입력해 주세요.');
+      const target = state.students.find(x => x.id === editingStudentId);
+      if (target) {
+        target.name = name;
+        target.gender = gender;
+        target.dept = dept;
+        target.cls = cls;
+        syncToCloud();
+        renderAll();
+      }
+      closeEditModal();
+    });
+
+    document.getElementById('editDeleteBtn').addEventListener('click', () => {
+      if (!editingStudentId) return;
+      const st = state.students.find(x => x.id === editingStudentId);
+      if (!st) return;
+      if (confirm(`${st.name} (${st.cls}) 학생을 명단에서 삭제할까요?`)) {
+        state.students = state.students.filter(x => x.id !== editingStudentId);
+        syncToCloud();
+        renderAll();
+        closeEditModal();
+      }
+    });
 
     window.initAttendanceApp = function () {
       if (state.initialized) {
