@@ -380,9 +380,11 @@
         else if (e.key === 'Escape') handleKey('C');
       });
 
-      if (localStorage.getItem(UNLOCK_KEY) === '1') {
-        unlockApp();
-      }
+     window.addEventListener('DOMContentLoaded', function () {
+  if (localStorage.getItem(UNLOCK_KEY) === '1') {
+    unlockApp();
+  }
+});
     })();
   </script>
 
