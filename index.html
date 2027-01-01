@@ -678,7 +678,7 @@
       }
     }
 
-    function getFilteredStudents() {
+     function getFilteredStudents() {
       const q = state.search.trim().toLowerCase();
       return state.students.filter(st => {
         if (state.dept !== '전체' && st.dept !== state.dept) return false;
@@ -693,6 +693,14 @@
           if (dayRec[st.id]) return false;
         }
         return true;
+      }).sort((a, b) => {
+        // 1순위: 반 순서(중1-1 -> 고3-1)
+        const classDiff = CLASS_LIST.indexOf(a.cls) - CLASS_LIST.indexOf(b.cls);
+        if (classDiff !== 0) return classDiff;
+        // 2순위: 남녀 구분 (남 먼저, 여 다음)
+        if (a.gender !== b.gender) return a.gender === '남' ? -1 : 1;
+        // 3순위: 이름 가나다순
+        return a.name.localeCompare(b.name, 'ko');
       });
     }
 
@@ -875,7 +883,13 @@
         </tr>
       `;
 
-      const list = state.students;
+       const list = state.students.slice().sort((a, b) => {
+        const classDiff = CLASS_LIST.indexOf(a.cls) - CLASS_LIST.indexOf(b.cls);
+        if (classDiff !== 0) return classDiff;
+        if (a.gender !== b.gender) return a.gender === '남' ? -1 : 1;
+        return a.name.localeCompare(b.name, 'ko');
+      });
+
       document.getElementById('matrixBody').innerHTML = list.map(st => `
         <tr class="bg-white">
           <td class="sticky left-0 z-10 bg-white min-w-[88px] px-2.5 py-2 font-bold text-slate-800 whitespace-nowrap border-r border-slate-100">${st.name}</td>
