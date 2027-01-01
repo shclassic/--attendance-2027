@@ -747,17 +747,34 @@
         return a.name.localeCompare(b.name, 'ko');
       });
     }
-    function setAttendance(studentId, status) {
+     function setAttendance(studentId, status) {
       if (!state.records[state.sunday]) state.records[state.sunday] = {};
-      if (state.records[state.sunday][studentId] === status) {
+      const nextVal = state.records[state.sunday][studentId] === status ? null : status;
+
+      if (nextVal === null) {
         delete state.records[state.sunday][studentId];
       } else {
-        state.records[state.sunday][studentId] = status;
+        state.records[state.sunday][studentId] = nextVal;
       }
+
       if (navigator.vibrate) navigator.vibrate(15);
-      syncToCloud();
+      saveLocal();
       renderAll();
+
+      // 전체가 아니라 '방금 누른 학생 1명의 그 주일 기록'만 서버에 안전하게 업데이트
+      if (state.firebaseReady && docRef) {
+        const updateData = {};
+        updateData[`records.${state.sunday}.${studentId}`] = nextVal === null
+          ? firebase.firestore.FieldValue.delete()
+          : nextVal;
+        updateData.updatedAt = Date.now();
+
+        docRef.update(updateData).catch(() => {
+          syncToCloud();
+        });
+      }
     }
+
 
     function renderSelectors() {
       const monthSelect = document.getElementById('monthSelect');
