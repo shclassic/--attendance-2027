@@ -703,7 +703,6 @@
         return a.name.localeCompare(b.name, 'ko');
       });
     }
-
     function setAttendance(studentId, status) {
       if (!state.records[state.sunday]) state.records[state.sunday] = {};
       if (state.records[state.sunday][studentId] === status) {
